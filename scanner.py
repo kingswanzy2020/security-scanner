@@ -1,6 +1,6 @@
 import os
 from dotenv import load_dotenv
-import google.generativeai as genai
+from google import genai
 from colorama import init, Fore, Style
 
 # Initialize colorama
@@ -12,10 +12,11 @@ load_dotenv()
 
 # Configure with your API key from environment variable
 api_key = os.getenv("GOOGLE_API_KEY")
-genai.configure(api_key=api_key)
+if not api_key:
+    raise ValueError(
+        "GOOGLE_API_KEY is not set. Add it to your environment or .env file.")
 
-# Initialize the model
-model = genai.GenerativeModel("gemini-2.5-flash")
+client = genai.Client(api_key=api_key)
 
 # Vulnerable code example 1: SQL Injection
 vulnerable_code_1 = '''
@@ -81,35 +82,31 @@ def add_colors_to_output(text):
     return text
 
 
-# Test with SQL injection example
-print("=" * 50)
-print("Analyzing SQL Injection Example...")
-print("=" * 50)
+def analyze_code(title, code):
+    """Send one code sample to Gemini and handle API failures gracefully."""
+    print("\n" + "=" * 50 if title != "SQL Injection" else "=" * 50)
+    print(f"Analyzing {title} Example...")
+    print("=" * 50)
 
-response = model.generate_content(
-    security_prompt.format(code=vulnerable_code_1))
-output = add_colors_to_output(response.text)
-print(output)
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=security_prompt.format(code=code),
+        )
+        output = add_colors_to_output(response.text)
+        print(output)
+    except Exception as e:
+        print(f"Connection failed: {e}")
+
+
+# Test with SQL injection example
+analyze_code("SQL Injection", vulnerable_code_1)
 
 # Test with hardcoded credentials
-print("\n" + "=" * 50)
-print("Analyzing Hardcoded Credentials Example...")
-print("=" * 50)
-
-response = model.generate_content(
-    security_prompt.format(code=vulnerable_code_2))
-output = add_colors_to_output(response.text)
-print(output)
+analyze_code("Hardcoded Credentials", vulnerable_code_2)
 
 # Test with weak cryptography
-print("\n" + "=" * 50)
-print("Analyzing Weak Cryptography Example...")
-print("=" * 50)
-
-response = model.generate_content(
-    security_prompt.format(code=vulnerable_code_3))
-output = add_colors_to_output(response.text)
-print(output)
+analyze_code("Weak Cryptography", vulnerable_code_3)
 
 
 # ============================================================
